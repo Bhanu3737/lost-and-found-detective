@@ -13,8 +13,10 @@ APP_NAME = "Lost & Found Detective"
 APP_VERSION = "1.0.0"
 
 # Storage paths
-DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{(BASE_DIR / 'lost_and_found.db').as_posix()}")
-UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
+ON_VERCEL: bool = bool(os.getenv("VERCEL"))
+_DATA_DIR: Path = Path("/tmp") if ON_VERCEL else BASE_DIR
+DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{(_DATA_DIR / 'lost_and_found.db').as_posix()}")
+UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(_DATA_DIR / "uploads")))
 FRONTEND_DIR: Path = BASE_DIR / "frontend"
 
 # AI configuration (never hardcode model names)
