@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
-from backend.agents import CoordinatorAgent, VerificationAgent
+from backend.agents import CoordinatorAgent, VerificationAgent, VisionVerifierAgent
 from backend.ai import get_ai_client
 from backend.config import (
     MAX_VERIFICATION_ATTEMPTS,
@@ -25,6 +25,7 @@ from backend.config import (
 from backend.db import Match, MatchEvent, get_db, utc_now
 from backend.schemas import (
     ConfirmRecoveryRequest,
+    DetectiveReportPublic,
     MatchEventResponse,
     MatchResponse,
     QuestionsResponse,
@@ -194,6 +195,22 @@ def confirm_recovery(
     db.commit()
     db.refresh(match)
     return serialize_match(match, MAX_VERIFICATION_ATTEMPTS)
+
+
+@router.post("/matches/{match_id}/vision-check", response_model=DetectiveReportPublic)
+def run_vision_check(
+    match_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Run VisionVerifierAgent ('Detective') on a match; redacts features before verification."""
+    client_ip = get_client_ip(request)
+    rate_limiter.check_and_record(client_ip, "verify", RATE_LIMIT_VERIFY_PER_HOUR)
+
+    match = _get_match_or_404(db, match_id)
+    report = VisionVerifierAgent(get_ai_client()).run(db, match)
+    db.commit()
+    return report
 
 
 @router.get("/matches/{match_id}/timeline", response_model=list[MatchEventResponse])

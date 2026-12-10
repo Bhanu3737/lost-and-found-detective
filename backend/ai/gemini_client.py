@@ -156,6 +156,52 @@ class GeminiAIClient(AIClient):
         res, _ = self._mock.generate_verification_questions(found_item_data, lost_item_data)
         return res, "fallback"
 
+    def generate_detective_questions(
+        self,
+        found_img_bytes: bytes | None,
+        found_meta: dict[str, Any],
+        lost_meta: dict[str, Any],
+    ) -> tuple[list[VerificationQuestionInternal], str]:
+        prompt = (
+            "You are a Lost & Found Detective inspecting the FOUND item to quiz a claimant.\n"
+            "Generate 2 photo-based ownership questions about subtle visible details (sticker/strap/case color, "
+            "corner mark/scratch side, attachment) PLUS 1 trap question (is_trap=true) about a plausible detail "
+            "that is NOT on the item (with 'None of these / not applicable' as correct_answer).\n"
+            "Rules:\n"
+            "1. Never reveal or hint at the answer in the question prompt.\n"
+            "2. Set source='detective' on every item.\n"
+            f"Found item metadata: category={found_meta.get('category')}, color={found_meta.get('color')}, "
+            f"brand={found_meta.get('brand')}, features={json.dumps(found_meta.get('distinguishing_features', []))}.\n"
+            "Return a strict JSON array of VerificationQuestionInternal objects."
+        )
+
+        for attempt in (1, 2):
+            try:
+                contents: list[Any] = [prompt]
+                if found_img_bytes:
+                    contents.append(types.Part.from_bytes(data=found_img_bytes, mime_type="image/jpeg"))
+                response = self._client.models.generate_content(
+                    model=self._model(),
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=list[VerificationQuestionInternal],
+                        temperature=0.2,
+                    ),
+                )
+                raw_list = json.loads(response.text or "[]")
+                questions = [
+                    VerificationQuestionInternal.model_validate({**item, "source": "detective"})
+                    for item in raw_list
+                ]
+                if len(questions) >= 2:
+                    return questions, "gemini"
+            except Exception as exc:
+                logger.warning("Gemini generate_detective_questions attempt %s failed: %s", attempt, type(exc).__name__)
+
+        res, _ = self._mock.generate_detective_questions(found_img_bytes, found_meta, lost_meta)
+        return res, "fallback"
+
     def grade_verification(
         self,
         questions: list[dict[str, Any]],

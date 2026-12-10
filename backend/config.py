@@ -61,6 +61,7 @@ MAX_TOP_MATCHES: int = 3
 
 # Verification & security limits
 MAX_VERIFICATION_ATTEMPTS: int = 3
+MAX_VERIFICATION_QUESTIONS: int = 5
 LOCKOUT_HOURS: int = 24
 VERIFICATION_PASS_SCORE: float = 65.0
 

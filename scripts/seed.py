@@ -15,10 +15,10 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.agents import IntakeAgent
+from backend.agents import IntakeAgent, VisionVerifierAgent
 from backend.ai import get_ai_client
-from backend.config import LOCATION_ZONES, STATUS_RECOVERED, STATUS_REPORTED, UPLOAD_DIR
-from backend.db import Base, Item, engine, SessionLocal, utc_now
+from backend.config import LOCATION_ZONES, MATCH_THRESHOLD, STATUS_RECOVERED, STATUS_REPORTED, UPLOAD_DIR
+from backend.db import ActivityLog, Base, Item, Match, engine, SessionLocal, utc_now
 from backend.security import generate_id, process_and_save_upload
 from backend.services.pipeline import run_item_pipeline_sync
 
@@ -270,7 +270,18 @@ def seed_database(reset: bool = True) -> dict[str, int]:
             intake.run(db, item)
         db.commit()
 
-        from backend.db import ActivityLog, Match
+        # Pre-run VisionVerifierAgent on the top seeded match so a Detective Report is visible immediately
+        # while keeping all seeded matches ready for the "Run AI Vision Check" button.
+        top_match = (
+            db.query(Match)
+            .filter(Match.score_total >= MATCH_THRESHOLD)
+            .order_by(Match.score_total.desc())
+            .first()
+        )
+        if top_match is not None:
+            VisionVerifierAgent(ai_client).run(db, top_match)
+            db.commit()
+
         return {
             "items": db.query(Item).count(),
             "matches": db.query(Match).count(),

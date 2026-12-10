@@ -435,6 +435,114 @@ class MockAIClient(AIClient):
 
         return questions, "mock"
 
+    def generate_detective_questions(
+        self,
+        found_img_bytes: bytes | None,
+        found_meta: dict[str, Any],
+        lost_meta: dict[str, Any],
+    ) -> tuple[list[VerificationQuestionInternal], str]:
+        dom_color = str(found_meta.get("color", "unknown")).lower()
+        if found_img_bytes:
+            try:
+                feats = extract_image_features_from_bytes(found_img_bytes)
+                if feats.get("dominant_color") and feats["dominant_color"] != "unknown":
+                    dom_color = str(feats["dominant_color"]).lower()
+            except Exception:
+                pass
+        if dom_color == "unknown":
+            dom_color = "black"
+
+        rng = _seeded_rng("detective", str(found_meta.get("id", "")), str(lost_meta.get("id", "")), dom_color)
+        category = str(found_meta.get("category", "Other"))
+        desc = str(found_meta.get("description", ""))
+        private_details: list[str] = [str(x) for x in found_meta.get("private_details", [])]
+        features: list[str] = [str(x) for x in found_meta.get("distinguishing_features", [])]
+
+        questions: list[VerificationQuestionInternal] = []
+
+        # Detective Q1 (MCQ): Photo dominant color / exterior finish without revealing answer
+        color_ans = dom_color.capitalize()
+        color_pool = [
+            c.capitalize()
+            for c in ["black", "blue", "silver", "red", "green", "brown", "yellow", "white"]
+            if c != dom_color
+        ]
+        rng.shuffle(color_pool)
+        color_opts = [color_ans] + color_pool[:3]
+        rng.shuffle(color_opts)
+        questions.append(
+            VerificationQuestionInternal(
+                id="dq1",
+                prompt=f"Looking closely at the {category.lower()} exterior, what is the primary visible body color?",
+                question_type="mcq",
+                options=color_opts,
+                correct_answer=color_ans,
+                expected_keywords=[dom_color],
+                is_trap=False,
+                source="detective",
+            )
+        )
+
+        # Detective Q2 (Free-text): Visual mark/sticker/accessory detail from found item without hinting answer
+        detail_src = private_details[0] if private_details else (features[0] if features else desc)
+        kw_vis = _tokenize(detail_src)[:8] or _tokenize(desc)[:6]
+        dl = detail_src.lower()
+        if any(w in dl for w in ("sticker", "decal", "logo")):
+            vis_prompt = "What visual sticker or decal is visible on the item, and where is it placed?"
+        elif any(w in dl for w in ("tag", "keychain", "strap", "handle", "sleeve", "case")):
+            vis_prompt = "Describe the color or style of any attached tag, strap, handle, or protective sleeve."
+        elif any(w in dl for w in ("dent", "scratch", "scuff", "mark")):
+            vis_prompt = "Which area or corner shows a visible dent, scuff, or surface mark?"
+        else:
+            vis_prompt = "Name one distinct visual detail on the item's surface or attachments visible in person."
+
+        questions.append(
+            VerificationQuestionInternal(
+                id="dq2",
+                prompt=vis_prompt,
+                question_type="text",
+                options=None,
+                correct_answer=detail_src,
+                expected_keywords=kw_vis,
+                is_trap=False,
+                source="detective",
+            )
+        )
+
+        # Detective Q3 (Trap Question): Plausible visual detail NOT present on the found item
+        full_text = f"{desc} {' '.join(private_details)} {' '.join(features)}".lower()
+        if "bright orange" not in full_text and "orange" not in dom_color:
+            trap_prompt = "Is there a bright orange reflective stripe wrapped around the top corner?"
+            trap_opts = [
+                "Yes, wrapped around the top-left corner",
+                "Yes, across the front face",
+                "Yes, along the bottom edge",
+                "None of these / not applicable",
+            ]
+        else:
+            trap_prompt = "Does the item have a purple star-shaped enamel pin attached to the side?"
+            trap_opts = [
+                "Yes, on the left side",
+                "Yes, near the zipper",
+                "Yes, on the back",
+                "None of these / not applicable",
+            ]
+
+        questions.append(
+            VerificationQuestionInternal(
+                id="dq_trap",
+                prompt=trap_prompt,
+                question_type="mcq",
+                options=trap_opts,
+                correct_answer="None of these / not applicable",
+                expected_keywords=["none", "not applicable", "no"],
+                is_trap=True,
+                source="detective",
+            )
+        )
+
+        return questions, "mock"
+
     def grade_verification(
         self,
         questions: list[dict[str, Any]],

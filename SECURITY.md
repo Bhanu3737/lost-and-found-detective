@@ -1,11 +1,8 @@
-# Security Model
+# Security & Privacy Model
 
-- **Server-side privacy**: private fields of FOUND items (description, brand, features, finder contact, original photo) are redacted in API serializers until a match is Verified. Covered by tests/test_privacy.py.
-- **Ownership verification**: questions never contain the answers; max 3 attempts, then a 24-hour lockout and manual-review flag; a trap question detects guessing.
-- **Upload validation**: image type verified from content (JPEG/PNG/WEBP only), 5 MB limit, resized to max 1280 px, EXIF/GPS stripped, random file names.
-- **Rate limiting**: 10 submissions, 20 verification attempts and 30 previews per IP per hour.
-- **Secrets**: GEMINI_API_KEY is read from the environment only; `.env` is git-ignored and `.env.example` documents settings.
-- **Injection safety**: parameterized SQLAlchemy queries; user text is escaped when rendered.
-- **Graceful AI fallback**: if Gemini fails, a deterministic MOCK engine takes over and the fallback is logged.
-
-Report vulnerabilities by opening a GitHub issue.
+- **Server-Side Redaction of Found Items**: `FoundItemPublic`, `serialize_match`, and `serialize_detective_report` in `backend/schemas.py` strip exact descriptions, brands, serial numbers, distinguishing features, private details, exact locations, original photos, and Detective matching/differing features before ownership verification (`Verified`, `Handover Scheduled`, or `Recovered`).
+- **VisionVerifierAgent ("Detective") Safeguards**: Prior to verification, `POST /api/matches/{id}/vision-check` and `GET /api/matches/{id}` return only `verdict`, `confidence`, and `mode`. Detective photo-based questions and trap questions are merged into `match.questions_json` server-side and never expose `correct_answer` or `is_trap` in `/questions`.
+- **Zero Email Exposure**: Owner and finder emails are never serialized in any item, match, notification, or activity-log response; platform notifications route exclusively through the simulated `outbox`.
+- **Upload Hardening**: Uploaded photos are validated by Pillow image headers (JPG/PNG/WEBP <= 5 MB), re-encoded without EXIF/GPS metadata, resized to <= 1280px, renamed to random UUIDs, and paired with Gaussian-blurred thumbnails for public Found views.
+- **Abuse & Rate Controls**: In-memory sliding-window rate limiting enforces 10 item submissions/hour, 20 verification or vision checks/hour, and 30 preview requests/hour per IP, alongside duplicate suppression (`409`), suspicious claimant flagging (>3 claims/24h), and 3-attempt / high-risk 24h lockouts.
+- **XSS & Injection Protection**: The frontend renders all untrusted strings with `textContent` (never `innerHTML` with user data), receipt HTML escapes all fields with `html.escape`, and SQLAlchemy uses parameterized queries exclusively.

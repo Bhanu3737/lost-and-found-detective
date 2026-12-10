@@ -60,6 +60,16 @@ class VerificationQuestionInternal(BaseModel):
     correct_answer: str
     expected_keywords: list[str] = Field(default_factory=list)
     is_trap: bool = False
+    source: str = "verification"
+
+
+class DetectiveReportPublic(BaseModel):
+    verdict: Literal["same", "likely_same", "different"]
+    confidence: float = Field(ge=0.0, le=100.0)
+    matching_features: list[str] = Field(default_factory=list)
+    differing_features: list[str] = Field(default_factory=list)
+    reasoning: str
+    mode: str
 
 
 class VerificationGradeResult(BaseModel):
@@ -243,6 +253,7 @@ class MatchResponse(BaseModel):
     scores: ScoreBreakdown
     explanation: str
     image_compare: Optional[ImageComparePublic] = None
+    detective_report: Optional[DetectiveReportPublic] = None
     attempts_used: int
     attempts_remaining: int
     locked_until: Optional[datetime] = None
@@ -254,12 +265,38 @@ class MatchResponse(BaseModel):
     updated_at: datetime
 
 
+def serialize_detective_report(raw_detective: dict[str, Any], is_unlocked: bool) -> DetectiveReportPublic:
+    """Serialize detective report while redacting found-item features before verification."""
+    verdict_raw = str(raw_detective.get("verdict", "likely_same"))
+    if verdict_raw not in ("same", "likely_same", "different"):
+        verdict_raw = "likely_same"
+    confidence = round(min(100.0, max(0.0, float(raw_detective.get("confidence", 0.0)))), 1)
+    mode = str(raw_detective.get("mode", "mock"))
+    if is_unlocked:
+        return DetectiveReportPublic(
+            verdict=verdict_raw,  # type: ignore[arg-type]
+            confidence=confidence,
+            matching_features=[str(x) for x in raw_detective.get("matching_features", [])],
+            differing_features=[str(x) for x in raw_detective.get("differing_features", [])],
+            reasoning=str(raw_detective.get("reasoning", "")),
+            mode=mode,
+        )
+    return DetectiveReportPublic(
+        verdict=verdict_raw,  # type: ignore[arg-type]
+        confidence=confidence,
+        matching_features=[],
+        differing_features=[],
+        reasoning="Visual detective check completed; detailed features unlock after ownership verification.",
+        mode=mode,
+    )
+
+
 def serialize_match(match: Match, max_attempts: int = 3) -> MatchResponse:
     """Serialize a Match while enforcing pre-verification privacy for found item & image comparison."""
     is_unlocked = match.status in VERIFIED_OR_LATER_STATUSES
     raw_compare = _safe_json_dict(match.image_compare_json)
     img_cmp: Optional[ImageComparePublic] = None
-    if raw_compare:
+    if raw_compare and ("same_object" in raw_compare or "confidence" in raw_compare):
         if is_unlocked:
             img_cmp = ImageComparePublic(
                 same_object=str(raw_compare.get("same_object", "likely")),
@@ -277,6 +314,11 @@ def serialize_match(match: Match, max_attempts: int = 3) -> MatchResponse:
                 differing_features=[],
                 reasoning="Visual similarity evaluated; detailed object features unlock after ownership verification.",
             )
+
+    detective_rep: Optional[DetectiveReportPublic] = None
+    raw_detective = raw_compare.get("detective") if isinstance(raw_compare.get("detective"), dict) else None
+    if raw_detective:
+        detective_rep = serialize_detective_report(raw_detective, is_unlocked)
 
     handover: Optional[HandoverDetails] = None
     if is_unlocked and match.handover_place and match.handover_time and match.handover_code:
@@ -300,6 +342,7 @@ def serialize_match(match: Match, max_attempts: int = 3) -> MatchResponse:
         ),
         explanation=match.explanation,
         image_compare=img_cmp,
+        detective_report=detective_rep,
         attempts_used=match.attempts_used,
         attempts_remaining=max(0, max_attempts - match.attempts_used),
         locked_until=match.locked_until,

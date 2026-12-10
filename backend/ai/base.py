@@ -44,6 +44,15 @@ class AIClient(ABC):
         """Generate 2-3 verification questions plus 1 trap question without revealing answers."""
 
     @abstractmethod
+    def generate_detective_questions(
+        self,
+        found_img_bytes: bytes | None,
+        found_meta: dict[str, Any],
+        lost_meta: dict[str, Any],
+    ) -> tuple[list[VerificationQuestionInternal], str]:
+        """Generate 2-3 photo-based ownership questions plus 1 trap question from the found photo."""
+
+    @abstractmethod
     def grade_verification(
         self,
         questions: list[dict[str, Any]],

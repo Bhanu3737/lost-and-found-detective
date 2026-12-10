@@ -101,10 +101,10 @@
   </header>
 
   <main id="main-content" class="container main-wrap">
-    <!-- Collapsible How It Works 4-Agent Pipeline Diagram -->
-    <section class="pipeline-banner" aria-label="How the 4-agent pipeline works">
+    <!-- Collapsible How It Works 5-Agent Pipeline Diagram -->
+    <section class="pipeline-banner" aria-label="How the 5-agent pipeline works">
       <div class="pipeline-header">
-        <h2>How It Works: 4-Agent Autonomous Pipeline</h2>
+        <h2>How It Works: 5-Agent Autonomous Pipeline</h2>
         <button id="toggle-pipeline-btn" class="btn btn-ghost btn-sm" type="button" aria-expanded="true">Hide</button>
       </div>
       <div id="pipeline-diagram" class="pipeline-steps">
@@ -119,12 +119,17 @@
         </div>
         <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
         <div class="pipeline-node">
-          <span class="agent-pill agent-verification">3. VerificationAgent</span>
-          <p>Generates private challenges + trap check without leaking answers.</p>
+          <span class="agent-pill agent-visionverifier">3. VisionVerifierAgent</span>
+          <p>Detective: inspects photos side-by-side &amp; crafts photo-based verification questions.</p>
         </div>
         <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
         <div class="pipeline-node">
-          <span class="agent-pill agent-coordinator">4. CoordinatorAgent</span>
+          <span class="agent-pill agent-verification">4. VerificationAgent</span>
+          <p>Administers private + detective + trap checks without leaking answers.</p>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+        <div class="pipeline-node">
+          <span class="agent-pill agent-coordinator">5. CoordinatorAgent</span>
           <p>Proposes Library/Security handover, issues 6-digit code &amp; receipt.</p>
         </div>
       </div>
@@ -353,6 +358,7 @@
             <option value="">All Agents</option>
             <option value="IntakeAgent">IntakeAgent</option>
             <option value="MatcherAgent">MatcherAgent</option>
+            <option value="VisionVerifierAgent">VisionVerifierAgent</option>
             <option value="VerificationAgent">VerificationAgent</option>
             <option value="CoordinatorAgent">CoordinatorAgent</option>
             <option value="Owner">Owner</option>

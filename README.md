@@ -6,7 +6,7 @@
 An AI-powered campus Lost & Found platform that matches lost and found items using images, descriptions, timestamps, and campus locations, then autonomously verifies ownership and coordinates physical recovery through a 4-agent workflow.
 
 ## Key Features
-- **4-Agent Autonomous Pipeline**: `IntakeAgent`, `MatcherAgent`, `VerificationAgent`, and `CoordinatorAgent` with a live polling **Agent Activity Log**.
+- **5-Agent Autonomous Pipeline**: `IntakeAgent`, `MatcherAgent`, `VisionVerifierAgent` ("Detective"), `VerificationAgent`, and `CoordinatorAgent` with a live polling **Agent Activity Log**.
 - **Privacy-First Server Serialization**: Found items expose only category, generic campus zone, date, and a Gaussian-blurred thumbnail until ownership verification succeeds. Emails are never exposed between owner and finder.
 - **Image Security & Visual Verification**: Validates true image headers (JPG/PNG/WEBP <= 5 MB), strips EXIF/GPS metadata, resizes to max 1280px under random UUID filenames, and gates same-object visual comparison (`ImageComparator`) at pre-score >= 45.
 - **Smart Verification**: Mixes multiple-choice and free-text ownership questions with a hidden **trap question**, duplicate report detection (`409`), suspicious claimant flagging, and 3-attempt / high-risk 24-hour lockout for Security review.
@@ -22,8 +22,10 @@ flowchart LR
     API -->|BackgroundTasks| Intake["1. IntakeAgent\n(Vision/Text + Embeddings)"]
     Intake --> Matcher["2. MatcherAgent\n(Text 40% + Image 25% + Time 20% + Loc 15%)"]
     Matcher -->|"pre-score >= 45"| ImgCmp["ImageComparator"]
-    Matcher -->|"score >= 60"| Verify["3. VerificationAgent\n(MCQ + Free-text + Trap Check)"]
-    Verify -->|Pass| Coord["4. CoordinatorAgent\n(Handover + 6-Digit Code + Outbox)"]
+    Matcher -->|"On-demand / Vision Check"| Detective["3. VisionVerifierAgent\n(Detective Report + Photo Questions)"]
+    Detective --> Verify["4. VerificationAgent\n(MCQ + Free-text + Trap Check)"]
+    Matcher -->|"score >= 60"| Verify
+    Verify -->|Pass| Coord["5. CoordinatorAgent\n(Handover + 6-Digit Code + Outbox)"]
     Verify -->|"3 Fails / High Risk"| Lock["Locked -> Security Review"]
     API --> DB[("SQLite + ./uploads")]
 ```
@@ -59,16 +61,21 @@ flowchart LR
 
 ## How the Agents & Scoring Work
 
-- **IntakeAgent**: Extracts `category`, `color`, `brand`, `condition`, `distinguishing_features[]`, `private_details[]`, `normalized_summary`, and text embeddings. In Gemini mode, retries once on invalid JSON, falls back to text-only, then falls back to MOCK rules.
-- **MatcherAgent**: Compares every new report against active opposite-type items (skipping `Recovered` items and `Rejected` pairs) and stores the top 3 matches:
-  $$\text{confidence} = 100 \times (0.40 \cdot \text{text} + 0.25 \cdot \text{image} + 0.20 \cdot \text{time} + 0.15 \cdot \text{location})$$
-  - **Text (40%)**: Cosine similarity of Gemini embeddings (MOCK: synonym-normalized token overlap + brand/color boost).
-  - **Image (25%)**: Attribute overlap + Pillow histogram/dHash similarity; when pre-score $\ge 45$, replaced by `ImageComparator` (`compare_images`).
-  - **Time (20%)**: Requires $\text{found\_time} \ge \text{lost\_time}$ (else $0$); decays via $\exp(-\Delta\text{hours} / 72)$.
-  - **Location (15%)**: $1.0$ same building, $0.6$ adjacent via campus adjacency map, $0.2$ same zone, $0.0$ otherwise.
-  - **Category Cap**: Differing categories are capped at `25.0`.
-- **VerificationAgent**: Generates 2–3 questions from the found item's `private_details` without revealing answers, plus 1 trap question. High-risk answers (trap failed + low score) or 3 failed attempts lock the match for 24h and notify Security.
-- **CoordinatorAgent**: Proposes a public handover location (`Library desk` or `Security office`) 24–48 hours out, issues a 6-digit code only to the verified owner, records outbox notifications, and transitions `Reported -> Matched -> Verified -> Handover Scheduled -> Recovered`.
+| Agent | Role | Output |
+|---|---|---|
+| `IntakeAgent` | Extracts `category`, `color`, `brand`, `condition`, `distinguishing_features[]`, `private_details[]`, `normalized_summary`, and text embeddings. Retries once on bad Gemini JSON, falls back to text-only, then MOCK. | Structured attributes + embeddings |
+| `MatcherAgent` | Compares each new report against active opposite-type items (skipping `Recovered` and `Rejected`), keeping top 3 matches using the weighted formula below. | Match candidates + signal breakdown |
+| `VisionVerifierAgent` | "Detective" agent invoked via `POST /api/matches/{id}/vision-check`: inspects both photos (falling back cleanly if missing), produces a redacted Detective Report (`verdict`, `confidence`, features unlocked post-verification), and merges tricky photo-based + trap questions (`max 5`). | Detective Report + photo questions |
+| `VerificationAgent` | Serves non-leaking MCQ, free-text, and trap questions; grades attempts with risk scoring (`low`/`medium`/`high`); locks after 3 failures or high-risk trap failure. | Pass/fail grade + risk lock |
+| `CoordinatorAgent` | Proposes a public handover location (`Library desk` or `Security office`) 24–48h out, issues a 6-digit owner code, writes outbox notifications, and advances status to `Recovered`. | Handover schedule + receipt |
+
+### Matching Formula
+$$\text{confidence} = 100 \times (0.40 \cdot \text{text} + 0.25 \cdot \text{image} + 0.20 \cdot \text{time} + 0.15 \cdot \text{location})$$
+- **Text (40%)**: Cosine similarity of Gemini embeddings (MOCK: synonym-normalized token overlap + brand/color boost).
+- **Image (25%)**: Attribute overlap + Pillow histogram/dHash similarity; when pre-score $\ge 45$, replaced by `ImageComparator` (`compare_images`).
+- **Time (20%)**: Requires $\text{found\_time} \ge \text{lost\_time}$ (else $0$); decays via $\exp(-\Delta\text{hours} / 72)$.
+- **Location (15%)**: $1.0$ same building, $0.6$ adjacent via campus adjacency map, $0.2$ same zone, $0.0$ otherwise.
+- **Category Cap**: Differing categories are capped at `25.0`.
 
 ## Privacy & Security Model
 - **Server-Enforced Redaction**: `FoundItemPublic` and `serialize_match` strip `description`, `brand`, `private_details`, exact `location`, `held_at`, `contact_name`, `contact_email`, detailed `image_compare` features, and original photos prior to verification.
@@ -90,7 +97,7 @@ flowchart LR
 ## API Summary
 - `POST /api/items`, `GET /api/items`, `GET /api/items/{id}`, `POST /api/items/preview-matches`
 - `POST /api/search/parse`
-- `GET /api/matches`, `GET /api/matches/{id}`, `GET /api/matches/{id}/questions`, `POST /api/matches/{id}/verify`, `POST /api/matches/{id}/reject`, `POST /api/matches/{id}/confirm-recovery`, `GET /api/matches/{id}/timeline`, `GET /api/matches/{id}/receipt`
+- `GET /api/matches`, `GET /api/matches/{id}`, `POST /api/matches/{id}/vision-check`, `GET /api/matches/{id}/questions`, `POST /api/matches/{id}/verify`, `POST /api/matches/{id}/reject`, `POST /api/matches/{id}/confirm-recovery`, `GET /api/matches/{id}/timeline`, `GET /api/matches/{id}/receipt`
 - `GET /api/notifications`, `GET /api/activity-log`, `GET /api/stats`, `GET /api/stats/hotspots`, `GET /api/security/reviews`, `POST /api/demo/reset`, `GET /api/health`
 
 ## Project Structure

@@ -263,6 +263,49 @@ function buildStepper(status) {
   return wrap;
 }
 
+function renderDetectiveReport(container, report, matchStatus) {
+  container.innerHTML = "";
+  if (!report) {
+    container.classList.add("hidden");
+    return;
+  }
+  container.classList.remove("hidden");
+
+  const header = el("div", "item-meta");
+  header.appendChild(el("strong", "", "\uD83D\uDD75\uFE0F Detective Report"));
+  const badges = el("div", "header-actions");
+  const verdictLabels = { same: "SAME OBJECT", likely_same: "LIKELY SAME", different: "DIFFERENT" };
+  badges.appendChild(el("span", `chip verdict-${report.verdict}`, verdictLabels[report.verdict] || report.verdict.toUpperCase()));
+  badges.appendChild(el("span", "chip status-chip", report.mode.toUpperCase()));
+  header.appendChild(badges);
+  container.appendChild(header);
+
+  const barWrap = el("div", "signal-item");
+  const lbl = el("label");
+  lbl.append(el("span", "", "Detective Visual Confidence"), el("strong", "", `${Math.round(report.confidence)}%`));
+  const track = el("div", "bar-track");
+  const fill = el("div", "bar-fill");
+  fill.style.width = `${Math.round(report.confidence)}%`;
+  track.appendChild(fill);
+  barWrap.append(lbl, track);
+  container.appendChild(barWrap);
+
+  const isUnlocked = ["Verified", "Handover Scheduled", "Recovered"].includes(matchStatus);
+  if (isUnlocked) {
+    if (report.reasoning) {
+      container.appendChild(el("p", "", report.reasoning));
+    }
+    if (report.matching_features && report.matching_features.length) {
+      container.appendChild(el("small", "", `Matching features: ${report.matching_features.join("; ")}`));
+    }
+    if (report.differing_features && report.differing_features.length) {
+      container.appendChild(el("small", "", `Differing features: ${report.differing_features.join("; ")}`));
+    }
+  } else {
+    container.appendChild(el("p", "muted", "Detailed visual features & reasoning unlock after ownership verification."));
+  }
+}
+
 async function renderTimelineInto(container, matchId) {
   container.innerHTML = '<span class="muted">Loading timeline...</span>';
   try {
@@ -425,8 +468,35 @@ async function loadMatches() {
         card.appendChild(hBox);
       }
 
-      // Action buttons & Timeline toggle
+      // Action buttons, Detective Report & Timeline toggle
+      const detectivePanel = el("div", "detective-panel hidden");
+      detectivePanel.setAttribute("aria-live", "polite");
+      if (m.detective_report) {
+        renderDetectiveReport(detectivePanel, m.detective_report, m.status);
+      }
+
       const actions = el("div", "header-actions");
+      const visionBtn = el("button", "btn btn-ghost btn-sm", "Run AI Vision Check");
+      visionBtn.type = "button";
+      visionBtn.setAttribute("aria-label", `Run AI Vision Check for match ${m.id}`);
+      visionBtn.addEventListener("click", async () => {
+        const origLabel = visionBtn.textContent;
+        visionBtn.disabled = true;
+        visionBtn.textContent = "Running Vision Check...";
+        try {
+          const report = await apiFetch(`/api/matches/${m.id}/vision-check`, { method: "POST" });
+          renderDetectiveReport(detectivePanel, report, m.status);
+          showToast(`Detective report ready: ${report.verdict.replace("_", " ")} (${Math.round(report.confidence)}%)`);
+          if (state.activeTab === "activity") loadActivityLog();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          visionBtn.disabled = false;
+          visionBtn.textContent = origLabel;
+        }
+      });
+      actions.appendChild(visionBtn);
+
       if (m.status === "Matched") {
         const vBtn = el("button", "btn btn-primary btn-sm", `Verify ownership (${m.attempts_remaining} left)`);
         vBtn.type = "button";
@@ -454,7 +524,7 @@ async function loadMatches() {
         if (!hidden) await renderTimelineInto(tlContainer, m.id);
       });
       actions.appendChild(tlBtn);
-      card.append(actions, tlContainer);
+      card.append(actions, detectivePanel, tlContainer);
 
       list.appendChild(card);
     }
