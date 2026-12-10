@@ -117,3 +117,15 @@ flowchart LR
 - **Port 8000 already in use**: Run `uvicorn backend.main:app --port 8001`.
 - **Database schema mismatch after updates**: Delete `lost_and_found.db` and re-run `python scripts/seed.py`.
 - **Gemini quota or invalid key**: Check the Activity Log for `"fallback"` entries; unset `GEMINI_API_KEY` to force pure MOCK mode.
+
+## Problem Statement Alignment
+
+| Requirement | Where it is implemented |
+|---|---|
+| Match using images, descriptions, timestamps, locations | `backend/agents/matcher.py`: 0.40 text, 0.25 image, 0.20 time, 0.15 location, with a per-signal breakdown and plain-English explanation |
+| Autonomously identify potential matches | Matching runs automatically on every new report |
+| Verify ownership through relevant questions | `backend/agents/verification.py`: private-detail questions, a trap question, 3 attempts, lockout |
+| Notify users | `backend/agents/coordinator.py`: in-app notifications and a simulated email outbox |
+| Facilitate recovery with an agentic workflow | 4 agents (Intake, Matcher, Verification, Coordinator), handover place/time/code, status flow Reported to Matched to Verified to Recovered |
+| Transparency | Live Agent Activity Log with reasoning for every action |
+| Safety | See SECURITY.md. Run `pytest` for the test suite. CI runs on every push |
