@@ -1,5 +1,8 @@
 # Lost & Found Detective
 
+**Live demo:** https://lost-and-found-detective-woad-chi.vercel.app
+
+
 An AI-powered campus Lost & Found platform that matches lost and found items using images, descriptions, timestamps, and campus locations, then autonomously verifies ownership and coordinates physical recovery through a 4-agent workflow.
 
 ## Key Features
