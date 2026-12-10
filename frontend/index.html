@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lost &amp; Found Detective</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="hero-band">
+      <div class="container header-top">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              <path d="M11 8v6M8 11h6"></path>
+            </svg>
+          </div>
+          <div>
+            <h1>Lost &amp; Found Detective</h1>
+            <p class="subtitle">AI-powered campus recovery with autonomous verification &amp; safe handover</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="header-report-lost-btn" class="btn btn-cta-lost" type="button">Report Lost Item</button>
+          <button id="header-report-found-btn" class="btn btn-cta-found" type="button">Report Found Item</button>
+          <span id="mode-badge" class="mode-badge mode-mock" aria-live="polite">MOCK AI</span>
+          <button id="demo-reset-btn" class="btn btn-warning hidden" type="button">Reset Demo</button>
+          <button id="theme-toggle-btn" class="btn btn-hero-ghost" type="button" aria-label="Toggle dark or light theme">
+            Dark Mode
+          </button>
+        </div>
+      </div>
+
+      <div class="container stats-strip" id="stats-strip" aria-label="Platform statistics">
+        <div class="stat-card stat-lost">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          </div>
+          <div><span class="stat-label">Lost Reports</span><strong class="stat-value" id="stat-lost">-</strong></div>
+        </div>
+        <div class="stat-card stat-found">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+          </div>
+          <div><span class="stat-label">Found Reports</span><strong class="stat-value" id="stat-found">-</strong></div>
+        </div>
+        <div class="stat-card stat-matches">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+          </div>
+          <div><span class="stat-label">Matches</span><strong class="stat-value" id="stat-matches">-</strong></div>
+        </div>
+        <div class="stat-card stat-recovered">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          </div>
+          <div><span class="stat-label">Recovered</span><strong class="stat-value" id="stat-recovered">-</strong></div>
+        </div>
+        <div class="stat-card stat-conf">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </div>
+          <div><span class="stat-label">Avg Confidence</span><strong class="stat-value" id="stat-confidence">-</strong></div>
+        </div>
+        <div class="stat-card stat-rate">
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+          </div>
+          <div><span class="stat-label">Recovery Rate</span><strong class="stat-value" id="stat-rate">-</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="tabs-bar" role="tablist" aria-label="Main sections">
+      <div class="container tabs-nav">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="items">
+          <span class="tab-ico" aria-hidden="true">&#128230;</span><span>Items</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="matches">
+          <span class="tab-ico" aria-hidden="true">&#129309;</span><span>Matches</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="report">
+          <span class="tab-ico" aria-hidden="true">&#10133;</span><span>Report</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="insights">
+          <span class="tab-ico" aria-hidden="true">&#128202;</span><span>Insights</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="outbox">
+          <span class="tab-ico" aria-hidden="true">&#128236;</span><span>Outbox</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="activity">
+          <span class="tab-ico" aria-hidden="true">&#129302;</span><span>Activity Log</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container main-wrap">
+    <!-- Collapsible How It Works 4-Agent Pipeline Diagram -->
+    <section class="pipeline-banner" aria-label="How the 4-agent pipeline works">
+      <div class="pipeline-header">
+        <h2>How It Works: 4-Agent Autonomous Pipeline</h2>
+        <button id="toggle-pipeline-btn" class="btn btn-ghost btn-sm" type="button" aria-expanded="true">Hide</button>
+      </div>
+      <div id="pipeline-diagram" class="pipeline-steps">
+        <div class="pipeline-node">
+          <span class="agent-pill agent-intake">1. IntakeAgent</span>
+          <p>Extracts category, color, brand &amp; private details; strips EXIF/GPS.</p>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+        <div class="pipeline-node">
+          <span class="agent-pill agent-matcher">2. MatcherAgent</span>
+          <p>Scores text (40%), image (25%), time (20%), location (15%) &amp; compares photos.</p>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+        <div class="pipeline-node">
+          <span class="agent-pill agent-verification">3. VerificationAgent</span>
+          <p>Generates private challenges + trap check without leaking answers.</p>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+        <div class="pipeline-node">
+          <span class="agent-pill agent-coordinator">4. CoordinatorAgent</span>
+          <p>Proposes Library/Security handover, issues 6-digit code &amp; receipt.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: ITEMS -->
+    <section id="tab-items" class="tab-panel active" role="tabpanel">
+      <div class="panel-controls card">
+        <form id="nl-search-form" class="nl-search-bar" role="search">
+          <label for="nl-search-input" class="sr-only">Natural language search</label>
+          <input
+            id="nl-search-input"
+            type="search"
+            placeholder="Try: black wallet near library last night"
+            autocomplete="off"
+          />
+          <button class="btn btn-primary" type="submit">Smart Search</button>
+          <button id="clear-search-btn" class="btn btn-ghost" type="button">Clear</button>
+        </form>
+        <div id="parsed-chips" class="filter-chips" aria-label="Parsed search filters"></div>
+
+        <div class="filter-row">
+          <div class="segmented" role="group" aria-label="Filter by item type">
+            <button type="button" class="seg-btn active" data-type="">All</button>
+            <button type="button" class="seg-btn" data-type="lost">Lost</button>
+            <button type="button" class="seg-btn" data-type="found">Found</button>
+          </div>
+          <div class="select-wrap">
+            <label for="filter-category" class="sr-only">Category</label>
+            <select id="filter-category">
+              <option value="">All Categories</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Bags &amp; Wallets">Bags &amp; Wallets</option>
+              <option value="Keys &amp; Cards">Keys &amp; Cards</option>
+              <option value="Drinkware">Drinkware</option>
+              <option value="Books &amp; Stationery">Books &amp; Stationery</option>
+              <option value="Clothing &amp; Accessories">Clothing &amp; Accessories</option>
+              <option value="Jewelry &amp; Watches">Jewelry &amp; Watches</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="select-wrap">
+            <label for="filter-status" class="sr-only">Status</label>
+            <select id="filter-status">
+              <option value="">All Statuses</option>
+              <option value="Reported">Reported</option>
+              <option value="Matched">Matched</option>
+              <option value="Verified">Verified</option>
+              <option value="Handover Scheduled">Handover Scheduled</option>
+              <option value="Recovered">Recovered</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="items-grid" class="cards-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB: MATCHES -->
+    <section id="tab-matches" class="tab-panel" role="tabpanel">
+      <div class="section-head">
+        <div>
+          <h2>Candidate Matches &amp; Verification</h2>
+          <p class="muted">Found item specifics stay redacted until ownership verification passes.</p>
+        </div>
+        <div class="section-actions">
+          <button id="security-view-btn" class="btn btn-ghost" type="button">Security Review View</button>
+        </div>
+      </div>
+      <div id="security-drawer" class="security-drawer hidden" aria-live="polite"></div>
+      <div id="matches-list" class="matches-stack" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB: REPORT -->
+    <section id="tab-report" class="tab-panel" role="tabpanel">
+      <div class="report-switch" role="group" aria-label="Select report form">
+        <button id="show-lost-form-btn" class="btn btn-primary" type="button">Report Lost Item</button>
+        <button id="show-found-form-btn" class="btn btn-ghost" type="button">Report Found Item</button>
+      </div>
+
+      <div id="pipeline-progress" class="progress-banner hidden" aria-live="polite"></div>
+
+      <!-- LOST FORM + LIVE PREVIEW -->
+      <div id="lost-report-wrap" class="report-layout">
+        <form id="lost-form" class="card form-card" novalidate>
+          <h3>Report a Lost Item</h3>
+          <div class="field">
+            <label for="lost-desc">Description (10-1000 chars) *</label>
+            <textarea id="lost-desc" name="description" rows="4" required minlength="10" maxlength="1000" placeholder="Include color, brand, stickers, scratches, or contents..."></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="lost-time">When was it lost? *</label>
+              <input id="lost-time" name="event_time" type="datetime-local" required />
+            </div>
+            <div class="field">
+              <label for="lost-location">Campus Location *</label>
+              <select id="lost-location" name="location" required></select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="lost-name">Your Name *</label>
+              <input id="lost-name" name="contact_name" type="text" required minlength="2" maxlength="120" />
+            </div>
+            <div class="field">
+              <label for="lost-email">Your Campus Email *</label>
+              <input id="lost-email" name="contact_email" type="email" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="lost-photo">Photo (optional, JPG/PNG/WEBP, max 5 MB)</label>
+            <div class="dropzone" data-target="lost-photo">
+              <input id="lost-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+              <p class="dropzone-hint">Drag &amp; drop a photo here or tap to browse</p>
+              <img id="lost-photo-preview" class="upload-preview hidden" alt="Lost item upload preview" />
+            </div>
+          </div>
+          <div id="lost-form-error" class="form-error" role="alert"></div>
+          <button class="btn btn-primary" type="submit">Submit Lost Report</button>
+        </form>
+
+        <aside class="card preview-panel" aria-live="polite">
+          <h3>Is one of these yours?</h3>
+          <p class="muted">Live public candidates update as you describe your lost item.</p>
+          <div id="preview-matches-list" class="preview-list">
+            <div class="empty-state">Start typing a description to check found items...</div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- FOUND FORM -->
+      <div id="found-report-wrap" class="hidden">
+        <form id="found-form" class="card form-card" novalidate>
+          <h3>Report a Found Item</h3>
+          <p class="muted">Private details and photos are automatically blurred and hidden until ownership is verified.</p>
+          <div class="field">
+            <label for="found-desc">Description (10-1000 chars) *</label>
+            <textarea id="found-desc" name="description" rows="4" required minlength="10" maxlength="1000" placeholder="Include brand, serial digits, stickers, or contents for verification questions..."></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="found-time">When was it found? *</label>
+              <input id="found-time" name="event_time" type="datetime-local" required />
+            </div>
+            <div class="field">
+              <label for="found-location">Campus Location *</label>
+              <select id="found-location" name="location" required></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="found-held-at">Currently Held At *</label>
+            <select id="found-held-at" name="held_at" required>
+              <option value="Library desk">Library desk</option>
+              <option value="Security office">Security office</option>
+              <option value="Finder keeps it">Finder keeps it</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="found-name">Finder Name *</label>
+              <input id="found-name" name="contact_name" type="text" required minlength="2" maxlength="120" />
+            </div>
+            <div class="field">
+              <label for="found-email">Finder Email *</label>
+              <input id="found-email" name="contact_email" type="email" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="found-photo">Photo (optional, JPG/PNG/WEBP, max 5 MB — EXIF stripped &amp; blurred publicly)</label>
+            <div class="dropzone" data-target="found-photo">
+              <input id="found-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+              <p class="dropzone-hint">Drag &amp; drop a photo here or tap to browse</p>
+              <img id="found-photo-preview" class="upload-preview hidden" alt="Found item upload preview" />
+            </div>
+          </div>
+          <div id="found-form-error" class="form-error" role="alert"></div>
+          <button class="btn btn-primary" type="submit">Submit Found Report</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB: INSIGHTS -->
+    <section id="tab-insights" class="tab-panel" role="tabpanel">
+      <div class="section-head">
+        <div>
+          <h2>Campus Hotspot Insights</h2>
+          <p class="muted">Click any campus tile to filter items reported at that location.</p>
+        </div>
+      </div>
+      <div id="insight-banner" class="insight-banner">Loading campus insight...</div>
+      <div id="hotspot-grid" class="hotspot-grid"></div>
+      <div class="charts-row">
+        <div class="card">
+          <h3>Top 3 Items Lost</h3>
+          <div id="top-categories-chart" class="bar-chart"></div>
+        </div>
+        <div class="card">
+          <h3>Peak Loss Hours (24h)</h3>
+          <div id="peak-hours-chart" class="hour-chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: OUTBOX -->
+    <section id="tab-outbox" class="tab-panel" role="tabpanel">
+      <div class="section-head">
+        <div>
+          <h2>Notifications &amp; Simulated Outbox</h2>
+          <p class="muted">All platform communication stays inside the simulated outbox; user emails are never exposed.</p>
+        </div>
+      </div>
+      <div id="outbox-list" class="outbox-list"></div>
+    </section>
+
+    <!-- TAB: ACTIVITY LOG -->
+    <section id="tab-activity" class="tab-panel" role="tabpanel">
+      <div class="section-head">
+        <div>
+          <h2>Agent Activity Log</h2>
+          <p class="muted">Live feed polling every 3 seconds.</p>
+        </div>
+        <div>
+          <label for="agent-filter" class="sr-only">Filter by agent</label>
+          <select id="agent-filter">
+            <option value="">All Agents</option>
+            <option value="IntakeAgent">IntakeAgent</option>
+            <option value="MatcherAgent">MatcherAgent</option>
+            <option value="VerificationAgent">VerificationAgent</option>
+            <option value="CoordinatorAgent">CoordinatorAgent</option>
+            <option value="Owner">Owner</option>
+          </select>
+        </div>
+      </div>
+      <div id="activity-list" class="activity-list" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>Lost &amp; Found Detective</strong>
+        <span>Autonomous Multi-Agent Campus Recovery Platform</span>
+      </div>
+      <div class="footer-credits">
+        <span>Built with FastAPI, SQLite, Pillow &amp; Google Gemini</span>
+        <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- VERIFICATION MODAL -->
+  <div id="verify-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="verify-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="verify-modal-title">Ownership Verification</h2>
+        <button id="close-modal-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="verify-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- TOAST REGION -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
